@@ -150,6 +150,8 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Apply database migrations
         run: psql "$DATABASE_URL" -f migrations/migrate.sql
+      - name: Seed product catalog fixture
+        run: psql "$DATABASE_URL" -f seed_drops.sql
       - name: Run critical browser journeys
         run: npm run test:e2e
       - name: Upload Playwright diagnostics

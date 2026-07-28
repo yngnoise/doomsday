@@ -25,12 +25,12 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "postcss": "8.5.10",
+    "postcss": "8.5.24",
     "tailwindcss": "^4",
     "typescript": "^5"
   },
   "overrides": {
-    "postcss": "8.5.10",
+    "postcss": "8.5.24",
     "sharp": "$sharp"
   }
 }

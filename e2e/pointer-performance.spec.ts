@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+const galleryDropID = "dmsdy-ss25-001";
+
 function liveDropID() {
   const value = process.env.E2E_LIVE_DROP_ID;
   if (!value) throw new Error("E2E_LIVE_DROP_ID was not initialized by global setup");
@@ -37,7 +39,7 @@ test("custom pointer and product zoom update through compositor-friendly values"
 
 test("product gallery mounts one full-size image and gates continuous effects", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/drops/dmsdy-ss25-001");
+  await page.goto(`/drops/${galleryDropID}`);
 
   const photoArea = page.getByTestId("product-photo-area").filter({ visible: true });
   await expect(photoArea).toBeVisible();
