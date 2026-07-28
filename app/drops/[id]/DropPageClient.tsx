@@ -27,6 +27,8 @@ type WaitlistState =
   | { status: "idle" } | { status: "loading" }
   | { status: "joined"; position: number } | { status: "error" };
 
+const EMPTY_SIZES: SizeInfo[] = [];
+
 // ─────────────────────────────────────────────────────────────────────────────
 // ─────────────────────────────────────────────────────────────────────────────
 // GLOBAL STYLES
@@ -803,7 +805,7 @@ export default function DropPageClient({
   }, [timeLeft.seconds, isUrgent]);
 
   const { stock, sizes, connected } = useSSEStock(
-    DROP_ID, data?.stock_remaining ?? 0, data?.sizes ?? [], phase === "live"
+    DROP_ID, data?.stock_remaining ?? 0, data?.sizes ?? EMPTY_SIZES, phase === "live"
   );
 
   const effectivePhase: DropPhase = phase === "live" && stock === 0 ? "sold_out" : phase;
