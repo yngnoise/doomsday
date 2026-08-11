@@ -164,3 +164,151 @@ jobs:
             test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+  performance:
+    name: Lighthouse performance budgets
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: doomsday_lighthouse
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d doomsday_lighthouse"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      APP_ENV: production
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/doomsday_lighthouse?sslmode=disable
+      REDIS_URL: localhost:6379
+      JWT_SECRET: lighthouse-ci-jwt-secret-with-at-least-32-characters
+      PAYMENT_WEBHOOK_SECRET: lighthouse-ci-payment-secret-with-at-least-32-characters
+      ADMIN_PASSWORD: lighthouse-ci-admin-password
+      PORT: "8080"
+      API_ORIGIN: http://127.0.0.1:8080
+      SITE_URL: http://127.0.0.1:3000
+      CORS_ORIGINS: http://127.0.0.1:3000
+      NEXT_PUBLIC_DROP_ID: dmsdy-ss25-001
+      NEXT_TELEMETRY_DISABLED: "1"
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.19.0
+          cache: npm
+      - run: npm ci
+      - name: Install pinned Chromium
+        run: |
+          npx playwright install --with-deps chromium
+          node -e "const { chromium } = require('@playwright/test'); console.log('CHROME_PATH=' + chromium.executablePath())" >> "$GITHUB_ENV"
+      - name: Apply database migrations
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/migrate.sql
+      - name: Seed deterministic catalog fixture
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f seed_drops.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "
+            UPDATE drops
+            SET starts_at = NOW() - INTERVAL '5 minutes',
+                ends_at = NOW() + INTERVAL '1 hour'
+            WHERE id = 'dmsdy-ss25-001';
+          "
+      - name: Build production services
+        run: |
+          go build -trimpath -o "$RUNNER_TEMP/doomsday-api" .
+          npm run build
+          mkdir -p .next/standalone/.next
+          cp -R public .next/standalone/public
+          cp -R .next/static .next/standalone/.next/static
+      - name: Run Lighthouse regression checks
+        run: |
+          set -euo pipefail
+          api_pid=""
+          web_pid=""
+
+          cleanup() {
+            if [ -n "$web_pid" ]; then
+              kill "$web_pid" 2>/dev/null || true
+            fi
+            if [ -n "$api_pid" ]; then
+              kill "$api_pid" 2>/dev/null || true
+            fi
+          }
+          trap cleanup EXIT
+
+          PORT=8080 "$RUNNER_TEMP/doomsday-api" \
+            > "$RUNNER_TEMP/doomsday-api.log" 2>&1 &
+          api_pid="$!"
+          HOSTNAME=127.0.0.1 PORT=3000 node .next/standalone/server.js \
+            > "$RUNNER_TEMP/doomsday-web.log" 2>&1 &
+          web_pid="$!"
+
+          wait_for_service() {
+            name="$1"
+            url="$2"
+            pid="$3"
+            log_file="$4"
+
+            for attempt in {1..60}; do
+              if curl --fail --silent --show-error --max-time 5 "$url" > /dev/null; then
+                return 0
+              fi
+              if ! kill -0 "$pid" 2>/dev/null; then
+                echo "$name exited before becoming ready"
+                cat "$log_file"
+                return 1
+              fi
+              sleep 2
+            done
+
+            echo "$name did not become ready"
+            cat "$log_file"
+            return 1
+          }
+
+          wait_for_service api \
+            http://127.0.0.1:8080/health/ready \
+            "$api_pid" \
+            "$RUNNER_TEMP/doomsday-api.log"
+          wait_for_service web \
+            http://127.0.0.1:3000/health \
+            "$web_pid" \
+            "$RUNNER_TEMP/doomsday-web.log"
+          curl --fail --silent --show-error \
+            http://127.0.0.1:3000/api/drops/dmsdy-ss25-001 > /dev/null
+          curl --fail --silent --show-error \
+            http://127.0.0.1:3000/drops > /dev/null
+          curl --fail --silent --show-error \
+            http://127.0.0.1:3000/drops/dmsdy-ss25-001 > /dev/null
+
+          npm run test:performance
+      - name: Upload Lighthouse diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-reports
+          path: |
+            lighthouse-reports/
+            ${{ runner.temp }}/doomsday-api.log
+            ${{ runner.temp }}/doomsday-web.log
+          if-no-files-found: warn
+          retention-days: 14

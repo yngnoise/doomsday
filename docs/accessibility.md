@@ -28,26 +28,6 @@ The Playwright suite runs in Desktop Chrome and a Pixel 5 profile. It checks:
 
 Serious and critical axe violations fail CI. Automated checks complement, rather than replace, manual screen-reader and zoom testing.
 
-## Lighthouse baseline
+## Lighthouse quality gate
 
-Measured on 21 July 2026 against a local Next.js production build, using Lighthouse 13.4.0 with its default mobile throttling. The performance values are medians from three consecutive runs:
-
-| Category | Score |
-| --- | ---: |
-| Performance | 89 |
-| Accessibility | 100 |
-| Best Practices | 100 |
-| SEO | 100 |
-
-The median largest contentful paint was `2.12 s` (individual runs: `2.514 s`, `2.120 s`, and `1.946 s`), median total blocking time was `0.40 s`, and cumulative layout shift was `0`. Performance is expected to vary on local Windows hardware; the accessibility, best-practices, and SEO baselines are deterministic. A hosted Lighthouse run should be captured after issue #19 receives its public URL.
-
-Reproduce the audit against a production server:
-
-```bash
-npx lighthouse@13.4.0 http://127.0.0.1:3000/drops \
-  --only-categories=performance,accessibility,best-practices,seo \
-  --output=html \
-  --output-path=./lighthouse-report.html
-```
-
-The generated report is intentionally ignored and should not be committed.
+The production Lighthouse gate audits both the archive and seeded product route three times. Accessibility, Best Practices, and SEO must score 100 in every run; performance metrics use the representative run selected by Lighthouse. The current baseline, machine-readable budgets, CI artifact policy, and reproduction steps are documented in [the performance guide](performance.md).

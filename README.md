@@ -100,10 +100,11 @@ Payment events have deterministic IDs, webhook inserts are conflict-safe, and th
 | Multiple schedulers restore stock once | `SKIP LOCKED`, an `expiring` state, and idempotent Redis release | [Scheduler integration test](drop/integration_test.go) |
 | Critical customer paths work end to end | Real Go, PostgreSQL, Redis, Next.js, and Chromium in CI | [Playwright journeys](e2e/critical-journeys.spec.ts), [CI workflow](.github/workflows/ci.yml) |
 | Core pages meet the automated accessibility baseline | Desktop and Pixel 5 axe scans, keyboard and focus assertions | [Accessibility tests](e2e/accessibility.spec.ts), [audit notes](docs/accessibility.md) |
+| Storefront performance regressions block a pull request | Three production Lighthouse runs per core route with score, Core Web Vitals, JavaScript, and image budgets | [Performance guide](docs/performance.md), [budget configuration](lighthouse-budget.json) |
 | Requests and durable jobs remain diagnosable without leaking customer data | JSON logs, correlation IDs, bounded Prometheus labels, OpenTelemetry context in the outbox | [Observability tests](drop/observability_test.go), [operations guide](docs/observability.md) |
 | Concurrency and recovery claims are repeatable | k6 contention/checkout/SSE workloads, Toxiproxy dependency failures, PostgreSQL/Redis invariant checks | [Load-testing guide](docs/load-testing.md), [CI workflow](.github/workflows/ci.yml) |
 
-The current Lighthouse baseline is Accessibility 100, Best Practices 100, SEO 100, median Performance 89, CLS 0, and median LCP 2.12 seconds on a local production build. Measurement details and reproduction steps are in [docs/accessibility.md](docs/accessibility.md); image, decode, and GPU budgets are documented in [docs/performance.md](docs/performance.md).
+The production Lighthouse calibration keeps Accessibility, Best Practices, and SEO at 100 on both core routes. Its representative mobile runs score Performance 92 for the archive and 84 for the live product, with zero CLS. Thresholds, raw measurements, and exact reproduction steps are in [docs/performance.md](docs/performance.md).
 
 ## Technology
 
@@ -211,7 +212,7 @@ The PostgreSQL/Redis integration suite uses the `integration` build tag and the 
 go test -tags=integration ./drop -count=1
 ```
 
-CI runs Go tests, vet, vulnerability scanning, frontend build, dependency audit, integration tests, and 12 desktop/mobile browser scenarios. Failed Playwright runs retain traces and screenshots.
+CI runs Go tests, vet, vulnerability scanning, frontend build, dependency audit, integration tests, 12 desktop/mobile browser scenarios, and full-stack Lighthouse performance budgets. Playwright failures retain traces and screenshots; Lighthouse runs retain per-run HTML/JSON reports and service logs.
 
 ## Design decisions and trade-offs
 

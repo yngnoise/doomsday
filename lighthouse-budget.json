@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "baseUrl": "http://127.0.0.1:3000",
+  "numberOfRuns": 3,
+  "preflight": {
+    "catalogPath": "/api/drops",
+    "productPath": "/api/drops/dmsdy-ss25-001",
+    "expectedDropId": "dmsdy-ss25-001"
+  },
+  "routes": [
+    {
+      "name": "archive",
+      "path": "/drops",
+      "expectedText": "select a drop to enter",
+      "budgets": {
+        "categories": {
+          "performance": 0.9,
+          "accessibility": 1,
+          "best-practices": 1,
+          "seo": 1
+        },
+        "audits": {
+          "largest-contentful-paint": 3200,
+          "cumulative-layout-shift": 0.02,
+          "total-blocking-time": 350
+        },
+        "resources": {
+          "script": 196608,
+          "image": 32768
+        }
+      }
+    },
+    {
+      "name": "product",
+      "path": "/drops/dmsdy-ss25-001",
+      "expectedText": "WRAITH FIELD JACKET",
+      "budgets": {
+        "categories": {
+          "performance": 0.8,
+          "accessibility": 1,
+          "best-practices": 1,
+          "seo": 1
+        },
+        "audits": {
+          "largest-contentful-paint": 4000,
+          "cumulative-layout-shift": 0.02,
+          "total-blocking-time": 600
+        },
+        "resources": {
+          "script": 245760,
+          "image": 98304
+        }
+      }
+    }
+  ]
+}
